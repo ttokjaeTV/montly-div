@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://ttokjaetv.github.io/textsize-v1.js"></script>
 <link rel="icon" href="/favicon.ico">
 <title>국내 상장 월배당 ETF 트래커 · 똑재TV</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -208,13 +209,11 @@ header.top .badge {
 }
 .new-listings-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 10px;
 }
-@media (max-width: 720px) {
-  .new-listings-grid { grid-template-columns: 1fr; }
-}
 .new-listings-card {
+  min-width: 0;
   background: var(--bg2);
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -273,7 +272,7 @@ header.top .badge {
   text-align: center;
 }
 .new-listings-card .listing-info { flex: 1; min-width: 0; }
-.new-listings-card .listing-name { font-weight: 700; color: #3a2a1a; font-size: 15px; }
+.new-listings-card .listing-name { font-weight: 700; color: #3a2a1a; font-size: 15px; overflow-wrap: anywhere; }
 .new-listings-card .listing-code { color: var(--ink2); font-size: 13px; margin-left: 6px; font-family: monospace; }
 .new-listings-card .listing-meta { color: var(--ink2); font-size: 13.5px; margin-top: 4px; line-height: 1.5; }
 /* 분배금 미지급 ETF 토글 + 섹션 */
