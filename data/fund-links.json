@@ -1,17 +1,17 @@
 {
 "meta": {
 "source": "etf-selector/data/amc_links.json + krx_etf_master.json",
-"generated": "2026-11-27",
-"amcLinksUpdated": "2026-11-24",
-"krxDataDate": "2026-11-24",
-"total": 202,
-"deepLink": 196,
-"deepLinkRate": 97.0,
+"generated": "2026-12-14",
+"amcLinksUpdated": "2026-12-08",
+"krxDataDate": "2026-12-08",
+"total": 205,
+"deepLink": 197,
+"deepLinkRate": 96.1,
 "breakdown": {
 "deep_json": 145,
 "deep_isin": 36,
-"deep_ticker": 15,
-"home": 2,
+"deep_ticker": 16,
+"home": 4,
 "naver": 4
 },
 "note": "단축코드 -> [공식 페이지 URL, 버튼 라벨]. 사전 해석 완료 — 트래커는 code만 있으면 됨"
@@ -824,6 +824,18 @@
 "0259R0": [
 "https://www.aceetf.co.kr/fund",
 "ACE 공식 사이트"
+],
+"0281P0": [
+"https://1qetf.com/",
+"1Q 공식 사이트"
+],
+"0280G0": [
+"https://www.soletf.com/",
+"SOL 공식 사이트"
+],
+"0279A0": [
+"https://www.kiwoometf.com/service/etf/KO02010200M?gcode=0279A0",
+"KIWOOM 공식 상세"
 ]
 }
 }
