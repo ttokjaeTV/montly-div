@@ -70,14 +70,18 @@ for dt, codes in groups.items():
             got = "월중" if int(d[8:10]) <= 20 else "월말"
             if got != want:
                 dt_bad.append((c, d, got, want))
-dt_ok = not dt_bad
+# DT_SWITCH는 월말→월중 전환 종목만 담는다 → RAW dt는 전환 후 주기(월중)여야 한다 (위 대조는 이 종목의 RAW dt를 보지 않음)
+sw_bad = [c for c in sw if c not in groups["월중"]]
+dt_ok = not dt_bad and not sw_bad
 
 print("=" * 60)
 print(f"이번 사이클 (index.html 기준): {cyc}  |  curKey={curKey}  |  헤더 {hdrdate.group(0) if hdrdate else '?'}")
 print("=" * 60)
-print(f"{'✅' if dt_ok else '❌'} 배당 주기 대조  : 불일치 {len(dt_bad)}건" + ("" if dt_ok else " → index.html RAW dt·DT_SWITCH 확인(일회성 분배면 사유 확인)"))
+print(f"{'✅' if dt_ok else '❌'} 배당 주기 대조  : 불일치 {len(dt_bad) + len(sw_bad)}건" + ("" if dt_ok else " → index.html RAW dt·DT_SWITCH 확인(일회성 분배면 사유 확인)"))
 for x in dt_bad[:10]:
     print("     %s 배당락 %s 실제 %s / 트래커 %s" % x)
+for c in sw_bad:
+    print(f"     {c} DT_SWITCH(월말→월중) 종목인데 RAW dt가 월중이 아님")
 def mark(ok): return "✅" if ok else "❌"
 
 # index.html 자체
