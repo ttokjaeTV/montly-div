@@ -883,8 +883,8 @@ footer {
             <th class="num" data-grp="div">분배금<br><span style="font-size:10px;"><span class="sublbl" data-k="divCurr">당월</span>/<span class="sublbl" data-k="divDiff">전월대비</span></span></th>
             <th class="num" data-grp="dr">분배율<br><span style="font-size:11px;"><span class="sublbl" data-k="dr">당월</span>/<span class="sublbl" data-k="ax12">1년</span></span></th>
             <th class="num" data-grp="retM">이번달 수익률<br><span style="font-size:11px;"><span class="sublbl" data-k="retM">주가</span>/<span class="sublbl" data-k="retTR">TR</span></span></th>
-            <th class="num" data-grp="ytd">올해 수익률<br><span style="font-size:11px;"><span class="sublbl" data-k="ytd">주가</span>/<span class="sublbl" data-k="ytdTR">TR</span></span></th>
-            <th class="sortable num" data-k="y2025">25년 TR</th>
+            <th class="num" data-grp="ytd"><span class="ytd-year">2026년</span> 수익률<br><span style="font-size:11px;"><span class="sublbl" data-k="ytd">주가</span>/<span class="sublbl" data-k="ytdTR">TR</span></span></th>
+            <th class="sortable num" data-k="y2025">2025년 TR</th>
           </tr>
         </thead>
         <tbody id="tbody"></tbody>
@@ -1015,6 +1015,8 @@ function getLatestPeriodLabel(today) {
 // 나머지 월키(prevKey·prevPriorKeys·prevFallbackKey·baselineKey)는 전부 여기서 자동 파생된다.
 // (2026-08 사고: prevKey가 26-6에 멈춰 있어 8월 분배금을 6월과 비교 → 전월대비가 전부 틀렸음)
 const CYCLE_KEY  = "26-12";
+const YTD_YEAR = "20" + CYCLE_KEY.slice(0,2); // "올해" 대신 표시할 연도 (데이터 사이클 기준)
+document.querySelectorAll(".ytd-year").forEach(el => el.textContent = YTD_YEAR + "년");
 const CYCLE_TYPE = "월말";
 // ★ 2026-10-12: 화면 기준일은 '오늘 날짜'가 아니라 데이터에서 파생한다.
 //   이번 사이클 분배공시일(CYCLE_KEY·CYCLE_TYPE) 다음 날을 TODAY 로 두면 getRelevantDate 가
@@ -1120,7 +1122,7 @@ function getMacroDateKeys(today) {
   if (currEnd && currMid) curr = currEnd > currMid ? currEnd : currMid;
   else curr = currEnd || currMid;
 
-  return { yearStart: ymd(y, 1, 2), prevEnd, currEnd, prevMid, currMid, curr };
+  return { yearStart: ymd(curr ? Number(curr.slice(0,4)) : y, 1, 2), prevEnd, currEnd, prevMid, currMid, curr };
 }
 
 // 거시지표 한 줄 (date 라벨 + 13개 지표 값) 렌더
@@ -1177,13 +1179,13 @@ function renderMacroSection() {
 
   let html = `
     <div class="macro-table-wrap">
-      <h4>📈 올해 수익률 비교 <span style="color:var(--ink2); font-weight:500;">· ${ytdLabel}</span></h4>
+      <h4>📈 ${keys.curr.slice(0,4)}년 수익률 비교 <span style="color:var(--ink2); font-weight:500;">· ${ytdLabel}</span></h4>
       <table class="macro">
         ${headerRow}
         <tbody>
           ${macroRowHtml(shortMD(keys.yearStart), dataYS, false)}
           ${macroRowHtml(shortMD(keys.curr), dataCurr, false)}
-          ${macroRowHtml("증감율", ytdPcts, true, { cls:"row-pct", note:"올해 수익률", noteClass:"label-ytd" })}
+          ${macroRowHtml("증감율", ytdPcts, true, { cls:"row-pct", note:`${keys.curr.slice(0,4)}년 수익률`, noteClass:"label-ytd" })}
         </tbody>
       </table>
     </div>`;
@@ -2642,7 +2644,7 @@ function exportXLSX() {
     ...monthHeaders,
     "평균분배금","당월분배금","전월대비","당월분배율(%)","1년분배율(%)",
     "1/2종가(올해상장=상장일)","전월baseline종가","당월baseline종가",
-    "이번달주가수익률(%)","이번달TR(%)","올해주가상승률(%)","올해TR(%)","2025년도TR(%)",
+    "이번달주가수익률(%)","이번달TR(%)",YTD_YEAR+"년주가상승률(%)",YTD_YEAR+"년TR(%)","2025년도TR(%)",
     "비고","특이사항","신규상장일"
   ];
   const rows = ETFS.map((e, i) => {
@@ -3157,8 +3159,8 @@ function detailHtml(e) {
         <div class="pair"><span class="k">당월(분배일) 주가수익률</span><span class="v">${fmtPct(e.retM)}${e.retMLst ? ' <span style="color:var(--orange); font-size:10px; font-weight:700;">[상장일 이후]</span>' : ''}</span></div>
         <div class="pair"><span class="k">당월 TR (분배 포함)</span><span class="v">${fmtPct(e.retTR)}</span></div>
         <div class="pair"><span class="k">전월 TR (분배 포함)</span><span class="v">${fmtPct(e.retPrev)}</span></div>
-        <div class="pair"><span class="k">올해 주가상승률</span><span class="v">${fmtPct(e.ytd)}${e.ytdLst ? ' <span style="color:var(--orange); font-size:10px; font-weight:700;">[상장일 이후]</span>' : ''}</span></div>
-        <div class="pair"><span class="k">올해 TR</span><span class="v">${fmtPct(e.ytdTR)}</span></div>
+        <div class="pair"><span class="k">${YTD_YEAR}년 주가상승률</span><span class="v">${fmtPct(e.ytd)}${e.ytdLst ? ' <span style="color:var(--orange); font-size:10px; font-weight:700;">[상장일 이후]</span>' : ''}</span></div>
+        <div class="pair"><span class="k">${YTD_YEAR}년 TR</span><span class="v">${fmtPct(e.ytdTR)}</span></div>
         <div class="pair"><span class="k">2025년도 TR</span><span class="v">${fmtPct(e.y2025)}${e.y2025Lst === true ? ' <span style="color:var(--orange); font-size:10px; font-weight:700;">[상장일('+e.y2025LstDate+') 이후]</span>' : ''}${e.y2025Lst === "before" ? ' <span style="color:var(--ink2); font-size:10px;">[2026 상장]</span>' : ''}</span></div>
       </div>
       ${(() => {
