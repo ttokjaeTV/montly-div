@@ -55,9 +55,29 @@ mz = group_latest(groups["월중"]); me = group_latest(groups["월말"])
 active_latest = mz[0] if cyc == "월중" else me[0]
 tax_ok = bool(active_latest and active_latest.startswith(cyc_prefix))
 
+# 배당 주기 대조 (2027-01-01 추가): 과표 배당락일(15일 전후=월중, 월말=월말)이 트래커가 그 달에 쓰는 주기와 같은지.
+# 전환 종목이 DT_SWITCH에 없거나 RAW dt가 틀리면 그 달 분배가 수익률 구간에서 빠진다.
+sw = dict(re.findall(r'"(\w+)":"(\d+-\d+)"', re.search(r"const DT_SWITCH = \{(.*?)\};", h).group(1)))
+ym = lambda k: tuple(map(int, k.split("-")))
+dt_bad = []
+for dt, codes in groups.items():
+    for c in codes:
+        for d, *_ in alltb.get(c, []):
+            if d < "2026/01":
+                continue
+            key = (int(d[2:4]), int(d[5:7]))
+            want = dt if c not in sw else ("월중" if key >= ym(sw[c]) else "월말")
+            got = "월중" if int(d[8:10]) <= 20 else "월말"
+            if got != want:
+                dt_bad.append((c, d, got, want))
+dt_ok = not dt_bad
+
 print("=" * 60)
 print(f"이번 사이클 (index.html 기준): {cyc}  |  curKey={curKey}  |  헤더 {hdrdate.group(0) if hdrdate else '?'}")
 print("=" * 60)
+print(f"{'✅' if dt_ok else '❌'} 배당 주기 대조  : 불일치 {len(dt_bad)}건" + ("" if dt_ok else " → index.html RAW dt·DT_SWITCH 확인(일회성 분배면 사유 확인)"))
+for x in dt_bad[:10]:
+    print("     %s 배당락 %s 실제 %s / 트래커 %s" % x)
 def mark(ok): return "✅" if ok else "❌"
 
 # index.html 자체
@@ -87,11 +107,13 @@ else:
     print("❌ node를 못 찾음 — scripts/검증_페이지로드.mjs를 직접 실행해 통과를 확인할 것")
 
 print("-" * 60)
-if tax_ok and page_ok:
+if tax_ok and page_ok and dt_ok:
     print("→ 모든 사이클 데이터 반영됨. 커밋 진행 가능.")
 elif not tax_ok:
     print("→ ❌ 과표가 이번 사이클로 갱신 안 됨. 커밋 전에 ETF CHECK 과표 수집 필요 (bulk_fetch 아님, Claude-in-Chrome 5탭 병렬).")
+if not dt_ok:
+    print("→ ❌ 배당 주기 대조 실패. 수익률 구간에서 분배금이 빠질 수 있으니 커밋 전에 고칠 것.")
 if not page_ok:
     print("→ ❌ 페이지 로드 검증 실패. 커밋·push 금지, 원인(RAW 줄 끝 쉼표 등)을 고치거나 보고할 것.")
 print("=" * 60)
-sys.exit(0 if (tax_ok and page_ok) else 1)
+sys.exit(0 if (tax_ok and page_ok and dt_ok) else 1)

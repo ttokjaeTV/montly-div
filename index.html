@@ -2050,6 +2050,16 @@ function discDateOfKey(key, dt) {
   const [yy, mm] = key.split("-").map(Number);
   return getDisclosureDate(2000 + yy, mm, dt === "월중" ? 15 : 31);
 }
+// ★ 2027-01-01: 배당 주기를 월말→월중으로 바꾼 종목. 값 = 월중 첫 분배 월키, 그 전 달은 월말 공시일로 계산한다.
+//   현재 dt로 과거 달까지 계산하면 전환 직전 월말 분배가 수익률 구간 밖으로 빠진다 (0210E0 11월 96원 누락).
+//   주기 전환 종목이 생기면 여기에 한 줄 추가 (scripts/검증_사이클완성도.py가 과표 배당락일로 대조).
+const DT_SWITCH = {"482730":"26-9","490600":"26-4","0138T0":"26-4","0210E0":"26-12","0186S0":"26-11","0052S0":"26-11"};
+function dtOfKey(o, key) {
+  const sw = DT_SWITCH[o.code];
+  if (!sw) return o.dt;
+  const n = k => { const [y, m] = k.split("-").map(Number); return y * 12 + m; };
+  return n(key) >= n(sw) ? "월중" : "월말";
+}
 function ymdNum(d) { return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
 // 이번달 수익률 구간: pr2(직전 같은 사이클 공시일 종가) → pr3(이번 사이클 공시일 종가)
 //   월말 사이클 26-9 → 8/27 ~ 9/28, 월중 사이클 26-9 → 8/12 ~ 9/11
@@ -2065,7 +2075,7 @@ function divsInWindow(o, startYmd, endYmd, keyFilter) {
     const v = o.divs[k];
     if (v == null || isNaN(v)) return;
     if (keyFilter && !keyFilter(k)) return;
-    const d = ymdNum(discDateOfKey(k, o.dt));
+    const d = ymdNum(discDateOfKey(k, dtOfKey(o, k)));
     if (d >= startYmd && d < endYmd) s += v;
   });
   return s;
@@ -2384,6 +2394,15 @@ const ETF_NOTICES = {
     }
   },
   "26-12": {
+    "499150": {
+      kind: "delist",
+      mgr: "SOL",
+      nm: "SOL 미국S&P500엔화노출(H)",
+      title: "SOL 미국S&P500엔화노출(H) 상장폐지 예정 안내 공지",
+      url: "https://www.soletf.com/ko/cs/noticeView?no=14",
+      date: "2026-12-11",
+      summary: "투자신탁 임의 해지로 상장폐지 예정. 매매거래 정지 2027-01-12, 상장폐지 2027-01-13, 해지상환금 지급 2027-01-19."
+    },
     "0210E0": {
       kind: "schedule",
       mgr: "PLUS",
@@ -3542,7 +3561,7 @@ function makeRawResolver(o, rows, anchorYmd, anchorRaw) {
   // 배당락이 차트 마지막 날짜 이전에 지나간 분배만 (공시일 < 마지막 날짜 → 락일 <= 마지막 날짜)
   const evs = Object.keys(o.divs || {})
     .filter(k => o.divs[k] != null && o.divs[k] > 0)
-    .map(k => ({ d: ymdNum(discDateOfKey(k, o.dt)), v: o.divs[k] }))
+    .map(k => ({ d: ymdNum(discDateOfKey(k, dtOfKey(o, k))), v: o.divs[k] }))
     .filter(e => e.d >= dates[0] && e.d < lastYmd && (anchorYmd == null || e.d < anchorYmd))
     .sort((a, b) => b.d - a.d);
   let scale = 1;
