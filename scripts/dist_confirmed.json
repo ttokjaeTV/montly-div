@@ -2,5 +2,8 @@
   "_설명": "ETF CHECK(tax-base)와 search-etf(트래커)의 월 분배금이 다를 때, 제3출처(FunETF·SEIBRO)로 확인한 확정값. convert_to_tracker.py와 검증_사이클완성도.py가 함께 읽는다. 확인하지 않은 값은 넣지 않는다.",
   "476850": {
     "26-1": {"amount": 417, "source": "FunETF(2026-01-29 417원·과표 39, 1/30 행 없음)·search-etf(2026-09~10 수집본) 417 일치, SEIBRO 417은 란 감사(2027-01-02) 확인. ETF CHECK만 430. 2026-12-29 etf_dividends_output.json의 430은 손으로 덮어쓴 값", "checked": "2027-01-02"}
+  },
+  "0094L0": {
+    "26-11": {"amount": 60, "source": "FunETF(2026-11-27 60원)·ETF CHECK 60 일치. search-etf는 직전 달 값 64를 그대로 준 적 있음(2026-11)", "checked": "2027-01-02"}
   }
 }
