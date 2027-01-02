@@ -57,7 +57,7 @@ tax_ok = bool(active_latest and active_latest.startswith(cyc_prefix))
 
 # 배당 주기 대조 (2027-01-01 추가): 과표 배당락일(15일 전후=월중, 월말=월말)이 트래커가 그 달에 쓰는 주기와 같은지.
 # 전환 종목이 DT_SWITCH에 없거나 RAW dt가 틀리면 그 달 분배가 수익률 구간에서 빠진다.
-sw = dict(re.findall(r'"(\w+)":"(\d+-\d+)"', re.search(r"const DT_SWITCH = \{(.*?)\};", h).group(1)))
+sw = dict(re.findall(r'"(\w+)":"(\d+-\d+)"', (re.search(r"const DT_SWITCH = \{(.*?)\};", h) or ["", ""])[1]))
 ym = lambda k: tuple(map(int, k.split("-")))
 dt_bad = []
 for dt, codes in groups.items():
@@ -74,15 +74,76 @@ for dt, codes in groups.items():
 sw_bad = [c for c in sw if c not in groups["월중"]]
 dt_ok = not dt_bad and not sw_bad
 
+def block(name):  # index.html의 const 블록 본문
+    i = h.index(f"const {name} = {{")
+    return h[i:h.index("\n};", i)]
+raws = [json.loads(l.strip().rstrip(",")) for l in raw.splitlines() if l.strip().startswith("[\"")]
+names = {x[4]: x[5] for x in raws}
+
+# 신규상장 등록 대조 (2027-01-02 추가): 올해 상장 종목의 RAW pr1(상장일 종가)이 비면 화면이 추정값으로 조용히 메우고,
+# NEW_LISTINGS에 없으면 올해 수익률이 빈 칸이 된다. 2026년에 34종이 이 상태로 남아 있었다.
+listing = load("listing.json")["data"]
+nl = set(re.findall(r'"(\w{6})":\s*\{', block("NEW_LISTINGS")))
+new_bad = []
+for x in raws:
+    if str(listing.get(x[4], "")).startswith(f"20{yy}"):
+        miss = [t for t, bad in (("RAW pr1(상장일 종가) 빈 값", x[15] is None), ("NEW_LISTINGS 누락", x[4] not in nl)) if bad]
+        if miss:
+            new_bad.append((x[4], listing[x[4]], "·".join(miss)))
+no_listing = [x[4] for x in raws if x[4] not in listing]
+new_ok = not new_bad and not no_listing
+
+# 분배금 대조 (2027-01-02 추가): 트래커(search-etf) 월 분배금 vs tax-base(ETF CHECK) 월 합계.
+# 다르면 어느 쪽도 자동 정본이 아니다 → FunETF·SEIBRO로 확인한 값을 scripts/dist_confirmed.json에 적는다.
+confirmed = {c: v for c, v in json.load(open(rp("scripts", "dist_confirmed.json"), encoding="utf-8")).items() if c[0] != "_"}
+ov = {c: {k: None if v == "null" else float(v) for k, v in re.findall(r'"(\d+-\d+)":(null|[\d.]+)', b)}
+      for c, b in re.findall(r'"(\w{6})":\{([^}]*)\}', block("ETF_DIST_OVERRIDE"))}
+tb_m = {}
+for c, recs in alltb.items():
+    for rec in recs or []:
+        if rec[1] is not None:
+            k = f"{int(rec[0][2:4])}-{int(rec[0][5:7])}"
+            tb_m[c, k] = tb_m.get((c, k), 0) + rec[1]
+dist_bad, dist_warn, dist_n = [], [], 0
+for c, months in ov.items():
+    for k, v in months.items():
+        t, conf = tb_m.get((c, k)), confirmed.get(c, {}).get(k)
+        if conf:
+            if v != conf["amount"]:
+                dist_bad.append(f"{c} {k} 트래커 {v} / 확정값 {conf['amount']} → index.html을 확정값으로")
+            if t is not None and abs(t - conf["amount"]) >= 0.5:
+                dist_warn.append(f"{c} {k} tax-base {t} / 확정값 {conf['amount']} → tax-base 정정 필요(과표 합계가 달라짐)")
+        elif t is not None:
+            dist_n += 1
+            if v is None or abs(t - v) >= 0.5:
+                dist_bad.append(f"{c} {k} 트래커 {v} / ETF CHECK {t} → FunETF·SEIBRO 확인 후 dist_confirmed.json에 기록")
+dist_ok = not dist_bad and dist_n > 0
+
+# 상장폐지 후보 (경고만): 시총 50억 미만은 상장폐지 사유라 운용사 공지를 확인한다 (499150을 공지 3주 뒤에야 반영).
+small = sorted((int(m), c) for c, m in re.findall(r'"(\w{6})":\[(\d+),', block("CURRENT_MARKET_CAP")) if int(m) < 50 and c in names)
+
 print("=" * 60)
 print(f"이번 사이클 (index.html 기준): {cyc}  |  curKey={curKey}  |  헤더 {hdrdate.group(0) if hdrdate else '?'}")
 print("=" * 60)
 print(f"{'✅' if dt_ok else '❌'} 배당 주기 대조  : 불일치 {len(dt_bad) + len(sw_bad)}건" + ("" if dt_ok else " → index.html RAW dt·DT_SWITCH 확인(일회성 분배면 사유 확인)"))
-for x in dt_bad[:10]:
+for x in dt_bad:
     print("     %s 배당락 %s 실제 %s / 트래커 %s" % x)
 for c in sw_bad:
     print(f"     {c} DT_SWITCH(월말→월중) 종목인데 RAW dt가 월중이 아님")
 def mark(ok): return "✅" if ok else "❌"
+print(f"{mark(new_ok)} 신규상장 등록   : 20{yy}년 상장 {sum(str(listing.get(c, '')).startswith('20' + yy) for c in names)}종 중 누락 {len(new_bad)}종" + ("" if new_ok else " → KRX 상장일 종가를 RAW pr1에 넣고 NEW_LISTINGS에 등록"))
+for x in new_bad:
+    print("     %s 상장 %s %s" % x)
+if no_listing:
+    print(f"     listing.json에 상장일이 없는 종목: {no_listing} → 부가데이터(listing) 먼저 갱신")
+print(f"{mark(dist_ok)} 분배금 대조     : {dist_n}건 대조 / 불일치 {len(dist_bad)}건")
+for x in dist_bad:
+    print("     " + x)
+for x in dist_warn:
+    print("     ⚠ " + x)
+print(f"{'⚠' if small else '✅'} 시총 50억 미만  : {len(small)}종" + (" → 운용사 상장폐지 공지 확인" if small else ""))
+for m, c in small:
+    print(f"     {c} {names[c]} {m}억")
 
 # index.html 자체
 idx_ok = bool(hdrdate) and curKey and macro_latest
@@ -111,13 +172,18 @@ else:
     print("❌ node를 못 찾음 — scripts/검증_페이지로드.mjs를 직접 실행해 통과를 확인할 것")
 
 print("-" * 60)
-if tax_ok and page_ok and dt_ok:
+all_ok = tax_ok and page_ok and dt_ok and new_ok and dist_ok
+if all_ok:
     print("→ 모든 사이클 데이터 반영됨. 커밋 진행 가능.")
 elif not tax_ok:
     print("→ ❌ 과표가 이번 사이클로 갱신 안 됨. 커밋 전에 ETF CHECK 과표 수집 필요 (bulk_fetch 아님, Claude-in-Chrome 5탭 병렬).")
 if not dt_ok:
     print("→ ❌ 배당 주기 대조 실패. 수익률 구간에서 분배금이 빠질 수 있으니 커밋 전에 고칠 것.")
+if not new_ok:
+    print("→ ❌ 신규상장 등록 누락. 올해 수익률이 빈 칸이거나 추정값으로 나오니 커밋 전에 채울 것.")
+if not dist_ok:
+    print("→ ❌ 분배금 불일치. 한쪽을 그냥 믿지 말고 FunETF·SEIBRO로 확인한 뒤 dist_confirmed.json에 적고 index.html을 맞출 것.")
 if not page_ok:
     print("→ ❌ 페이지 로드 검증 실패. 커밋·push 금지, 원인(RAW 줄 끝 쉼표 등)을 고치거나 보고할 것.")
 print("=" * 60)
-sys.exit(0 if (tax_ok and page_ok and dt_ok) else 1)
+sys.exit(0 if all_ok else 1)
